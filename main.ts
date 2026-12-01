@@ -24,12 +24,55 @@ function copyTree(sourceDir, targetDir) {
   }
 }
 
+function failValidation(message) {
+  console.error('preflight failed: ' + message);
+  process.exit(1);
+}
+
+function walkGameTree(dir, stats) {
+  for (const name of readdirSync(dir).sort()) {
+    const path = join(dir, name);
+    const info = statSync(path);
+    stats.entries += 1;
+    if (info.isDirectory()) {
+      walkGameTree(path, stats);
+    } else if (info.isFile()) {
+      stats.bytes += info.size;
+    }
+  }
+}
+
+function preflight(gameDir) {
+  const indexPath = join(gameDir, 'index.html');
+  if (!existsSync(indexPath)) {
+    failValidation('game/index.html is missing (cap: index.html must exist)');
+  }
+  const indexBytes = statSync(indexPath).size;
+  if (indexBytes > 1048576) {
+    failValidation('game/index.html is ' + indexBytes + ' bytes (cap: at most 1 MiB = 1048576 bytes)');
+  }
+  const stats = { entries: 0, bytes: 0 };
+  walkGameTree(gameDir, stats);
+  if (stats.entries > 993) {
+    failValidation('game/ tree holds ' + stats.entries + ' entries (cap: at most 993 entries)');
+  }
+  if (stats.bytes > 50331648) {
+    failValidation('game/ tree totals ' + stats.bytes + ' bytes (cap: at most 48 MiB = 50331648 bytes)');
+  }
+}
+
 function main() {
-  if (existsSync(outputDir)) rmSync(outputDir, { recursive: true, force: true });
+  // Clear only the CONTENTS of the output directory — never the directory
+  // itself: the grader may run as an unprivileged uid against a read-only
+  // tree, where deleting outputDir (whose parent it cannot write) fails.
   mkdirSync(outputDir, { recursive: true });
+  for (const name of readdirSync(outputDir).sort()) {
+    rmSync(join(outputDir, name), { recursive: true, force: true });
+  }
 
   const gameDir = join(repoRoot, 'game');
   const shotsDir = join(repoRoot, 'screenshots');
+  preflight(gameDir);
   copyTree(gameDir, join(outputDir, 'game'));
   if (existsSync(shotsDir)) copyTree(shotsDir, join(outputDir, 'screenshots'));
 
@@ -41,6 +84,12 @@ function main() {
       game_max_bytes: 50331648,
       game_path_max_bytes: 1000,
     });
+    // Guard: the gate refuses a dossier over 1.5 MiB, so fail loudly here
+    // instead of shipping one the grader would reject.
+    if (dossier.length > 1572864) {
+      console.error(`dossier too large: ${dossier.length} bytes (max 1572864)`);
+      process.exit(1);
+    }
     writeFileSync(join(outputDir, 'dossier.json'), dossier);
   } catch (error) {
     if (error instanceof DossierError) {

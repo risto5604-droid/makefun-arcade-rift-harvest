@@ -359,7 +359,7 @@ function createRiftRenderer(cfg) {
     ctx.fillText('WAVE ' + state.wave, cfg.width - 26, cfg.wallThickness + 30);
     ctx.fillStyle = '#9aa7c7';
     ctx.font = 'bold 13px sans-serif';
-    ctx.fillText('SHARDS ' + state.shardsCollected, cfg.width - 26, cfg.wallThickness + 50);
+    ctx.fillText('SHARDS ' + state.shardsCollected, cfg.width - 26, cfg.wallThickness + 58);
 
     // Controls hint, just above the bottom danger wall, faint.
     ctx.textAlign = 'center';

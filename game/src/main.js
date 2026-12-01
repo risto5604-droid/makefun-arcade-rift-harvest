@@ -82,9 +82,42 @@
       mode = 'banner';
       state.waveState = 'banner';
       state.wave = 3;
+      state.score = 2480;
+      state.combo = 3;
+      state.bestCombo = 4;
+      state.shardsCollected = 37;
+      state.lives = 3;
       state.bannerText = 'WAVE 3';
       state.bannerSub = world.waveName(3);
       state.bannerUntil = performance.now() + 60000; // hold the banner for the shot
+      // Stage a busy wave-3 field FIRST (same cast as scene=play, fresh seed),
+      // then show the banner over it — the field must read through the band.
+      const sceneRng = makeSeededRandom(5150);
+      for (let i = 0; i < 16; i++) {
+        const y = sceneRng.range(cfg.wallThickness + 30, cfg.height - cfg.wallThickness - 30);
+        state.shards.push({
+          x: sceneRng.range(80, cfg.width - 80), y,
+          vx: 0, vy: 0, radius: cfg.shardRadius,
+          edge: world.isEdgeShard(y), pulse: sceneRng.range(0, 6.28), kind: 'shard',
+        });
+      }
+      state.enemies.push(
+        { x: 240, y: 200, kind: 'grinder', radius: cfg.grinderRadius, vx: 90, vy: 20, angle: 0.6, spin: 1.1, pulse: 0, born: 0 },
+        { x: 980, y: 300, kind: 'grinder', radius: cfg.grinderRadius, vx: -110, vy: -15, angle: 2.1, spin: -0.9, pulse: 0, born: 0 },
+        { x: 700, y: 520, kind: 'grinder', radius: cfg.grinderRadius, vx: -80, vy: 30, angle: 4.0, spin: 1.4, pulse: 0, born: 0 },
+        { x: 1150, y: 150, kind: 'mine', radius: cfg.mineRadius, vx: -30, vy: 8, angle: 0, spin: 0, pulse: 1.2, born: 0 },
+        { x: 420, y: 470, kind: 'mine', radius: cfg.mineRadius, vx: 26, vy: -6, angle: 0, spin: 0, pulse: 2.6, born: 0 },
+        { x: 880, y: 180, kind: 'spinner', radius: cfg.spinnerRadius, vx: -60, vy: 12, angle: 1.0, spin: 1.8, pulse: 0.8, born: 0 },
+        { x: 560, y: 600, kind: 'splitter', radius: cfg.splitterRadius, vx: 55, vy: -10, angle: 0.4, spin: 0.5, pulse: 0, born: 0 },
+      );
+      state.powerups.push({ x: 1020, y: 560, kind: 'shield', radius: 15, vx: 0, vy: 0, pulse: 0.5 });
+      // Ship off-centre, lower-left quadrant — clear of the banner band
+      // (y 270–450) and its text, so the skiff stays visible in the shot.
+      state.ship.x = 300;
+      state.ship.y = 570;
+      state.ship.vx = 40;
+      state.ship.vy = -15;
+      state.ship.angle = -0.4;
       return;
     }
     if (scene === 'gameover') {
