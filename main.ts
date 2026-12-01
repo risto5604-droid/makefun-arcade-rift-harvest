@@ -59,6 +59,22 @@ function preflight(gameDir) {
   if (stats.bytes > 50331648) {
     failValidation('game/ tree totals ' + stats.bytes + ' bytes (cap: at most 48 MiB = 50331648 bytes)');
   }
+  // Screenshots are a hard gate (3 to 4 images, each at most 256 KiB):
+  // refuse to hand in an entry that would fail it before any judge sees it.
+  const shotsDir = join(repoRoot, 'screenshots');
+  if (!existsSync(shotsDir)) {
+    failValidation('screenshots/ is missing (gate: 3 to 4 screenshots required)');
+  }
+  const shots = readdirSync(shotsDir).sort().filter((name) => !name.startsWith('.'));
+  if (shots.length < 3 || shots.length > 4) {
+    failValidation('screenshots/ holds ' + shots.length + ' files (gate: 3 to 4 screenshots)');
+  }
+  for (const name of shots) {
+    const size = statSync(join(shotsDir, name)).size;
+    if (size > 262144) {
+      failValidation('screenshots/' + name + ' is ' + size + ' bytes (cap: at most 256 KiB = 262144 bytes)');
+    }
+  }
 }
 
 function main() {
