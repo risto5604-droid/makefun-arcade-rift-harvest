@@ -1,7 +1,8 @@
-// Rift Harvest — keyboard + mouse state. WASD/arrows fly the skiff, Space or
-// a mouse click dashes, moving the mouse steers toward the pointer, M mutes,
-// R restarts from the game-over screen, Enter starts from the title.
-function createRiftInput(canvas) {
+// The Jade Apiary — keyboard + mouse state. WASD/arrows fly the firefly,
+// Space or a mouse click dashes, moving the mouse steers toward the
+// pointer, M mutes, R restarts from the game-over / victory screen,
+// Enter starts from the title.
+function createJadeInput(canvas) {
   const keys = {};
   const mouse = { x: 640, y: 360, inside: false, down: false };
 

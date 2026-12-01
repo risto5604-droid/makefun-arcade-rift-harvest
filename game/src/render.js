@@ -1,19 +1,19 @@
-// Rift Harvest — all canvas drawing: background, entities, particles, HUD
-// and the title / wave-banner / game-over overlays. Nothing here moves the
-// game; world.js owns the simulation.
-function createRiftRenderer(cfg) {
+// The Jade Apiary — all canvas drawing: background, entities, particles,
+// HUD and the title / wave-banner / game-over / victory overlays. Nothing
+// here moves the game; world.js owns the simulation.
+function createApiaryRenderer(cfg) {
   const TAU = Math.PI * 2;
 
   function drawBackground(ctx, state, now) {
-    // Deep indigo rift.
+    // Deep jade green at dusk.
     const bg = ctx.createLinearGradient(0, 0, 0, cfg.height);
-    bg.addColorStop(0, '#12082e');
-    bg.addColorStop(0.5, '#0a0524');
-    bg.addColorStop(1, '#160a33');
+    bg.addColorStop(0, '#0a1f16');
+    bg.addColorStop(0.5, '#0e2a1c');
+    bg.addColorStop(1, '#123524');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, cfg.width, cfg.height);
 
-    // Slow violet nebula bands.
+    // Slow gold-green glows, like lantern light through leaves.
     for (const n of state.nebulae) {
       const g = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, n.rx);
       g.addColorStop(0, 'rgba(' + n.color + ',0.16)');
@@ -27,42 +27,56 @@ function createRiftRenderer(cfg) {
       ctx.restore();
     }
 
-    // Parallax starfield.
+    // Drifting pollen motes / firefly lights.
     for (const s of state.stars) {
       const tw = 0.45 + 0.55 * Math.abs(Math.sin(now / 900 + s.twinkle));
       ctx.globalAlpha = tw * s.depth;
-      ctx.fillStyle = '#dfe8ff';
+      ctx.fillStyle = '#ffe9a8';
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.size, 0, TAU);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
 
-    // The bright danger walls, top and bottom, with a hot inner edge.
-    drawWall(ctx, 0);
-    drawWall(ctx, cfg.height - cfg.wallThickness);
+    // The thorn hedges, top and bottom.
+    drawHedge(ctx, 0);
+    drawHedge(ctx, cfg.height - cfg.wallThickness);
   }
 
-  function drawWall(ctx, y) {
+  function drawHedge(ctx, y) {
+    const top = y === 0;
     const g = ctx.createLinearGradient(0, y, 0, y + cfg.wallThickness);
-    g.addColorStop(0, '#ff2e63');
-    g.addColorStop(0.45, '#a4133c');
-    g.addColorStop(1, '#4a0e2e');
+    if (top) {
+      g.addColorStop(0, '#052e16');
+      g.addColorStop(0.6, '#14532d');
+      g.addColorStop(1, '#1a6b38');
+    } else {
+      g.addColorStop(0, '#1a6b38');
+      g.addColorStop(0.4, '#14532d');
+      g.addColorStop(1, '#052e16');
+    }
     ctx.fillStyle = g;
     ctx.fillRect(0, y, cfg.width, cfg.wallThickness);
-    // Hot inner edge line + warning chevrons.
-    ctx.fillStyle = 'rgba(255,214,102,0.9)';
-    ctx.fillRect(0, y === 0 ? cfg.wallThickness - 4 : y, cfg.width, 4);
-    ctx.fillStyle = 'rgba(255,255,255,0.25)';
-    for (let x = 10; x < cfg.width; x += 46) {
+    // Thorn spikes along the inner edge.
+    ctx.fillStyle = '#2d7a44';
+    const inner = top ? y + cfg.wallThickness : y;
+    const dir = top ? 1 : -1;
+    for (let x = 6; x < cfg.width; x += 34) {
       ctx.beginPath();
-      ctx.moveTo(x, y + 12);
-      ctx.lineTo(x + 12, y + cfg.wallThickness / 2);
-      ctx.lineTo(x, y + cfg.wallThickness - 12);
-      ctx.lineTo(x + 5, y + cfg.wallThickness - 12);
-      ctx.lineTo(x + 17, y + cfg.wallThickness / 2);
-      ctx.lineTo(x + 5, y + 12);
+      ctx.moveTo(x, inner);
+      ctx.lineTo(x + 9, inner + dir * 16);
+      ctx.lineTo(x + 18, inner);
       ctx.closePath();
+      ctx.fill();
+    }
+    // Pale-gold inner edge line.
+    ctx.fillStyle = 'rgba(255,233,168,0.9)';
+    ctx.fillRect(0, top ? cfg.wallThickness - 4 : y, cfg.width, 4);
+    // Leaf flecks inside the hedge.
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    for (let x = 22; x < cfg.width; x += 58) {
+      ctx.beginPath();
+      ctx.ellipse(x, y + (top ? 14 : cfg.wallThickness - 14), 9, 4, top ? 0.5 : -0.5, 0, TAU);
       ctx.fill();
     }
   }
@@ -72,11 +86,14 @@ function createRiftRenderer(cfg) {
     const blink = now < ship.invulnerableUntil && Math.floor(now / 110) % 2 === 0;
     if (blink) return; // invulnerability blink
 
-    // Dash light trail.
+    // Dash light trail. (Age is guarded: the trail is only pruned while the
+    // world updates, so on the game-over / victory overlays an old entry
+    // must never produce a negative arc radius.)
     for (const t of ship.dashTrail) {
       const age = (now - t.born) / 260;
+      if (age >= 1 || age < 0) continue;
       ctx.globalAlpha = (1 - age) * 0.5;
-      ctx.fillStyle = '#7ef0ff';
+      ctx.fillStyle = '#ffd166';
       ctx.beginPath();
       ctx.arc(t.x, t.y, 10 * (1 - age) + 3, 0, TAU);
       ctx.fill();
@@ -89,45 +106,44 @@ function createRiftRenderer(cfg) {
 
     // Warm lantern glow.
     const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 46);
-    const overdrive = now < state.overdriveUntil;
-    glow.addColorStop(0, overdrive ? 'rgba(255,214,102,0.55)' : 'rgba(255,190,80,0.35)');
+    const sunburst = now < state.overdriveUntil;
+    glow.addColorStop(0, sunburst ? 'rgba(255,214,102,0.55)' : 'rgba(255,190,80,0.35)');
     glow.addColorStop(1, 'rgba(255,190,80,0)');
     ctx.fillStyle = glow;
     ctx.beginPath();
     ctx.arc(0, 0, 46, 0, TAU);
     ctx.fill();
 
-    // Hull: a small amber skiff with a cyan canopy.
-    ctx.fillStyle = '#ffb347';
-    ctx.strokeStyle = '#7a4a00';
+    // Firefly wings: pale translucent ovals above the body.
+    ctx.fillStyle = 'rgba(220,240,210,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(-2, -9, 13, 5, -0.5, 0, TAU);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(-2, 9, 13, 5, 0.5, 0, TAU);
+    ctx.fill();
+
+    // Body: a small dark firefly with a glowing amber lantern abdomen.
+    ctx.fillStyle = '#1d2b1a';
+    ctx.strokeStyle = '#8a6d2f';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(20, 0);
-    ctx.lineTo(-12, -11);
-    ctx.lineTo(-7, 0);
-    ctx.lineTo(-12, 11);
-    ctx.closePath();
+    ctx.ellipse(2, 0, 15, 8, 0, 0, TAU);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#7ef0ff';
+    // Lantern abdomen (rear, glowing gold).
+    const lanternPulse = 0.75 + 0.25 * Math.sin(now / 240);
+    ctx.fillStyle = 'rgba(255,214,102,' + lanternPulse + ')';
     ctx.beginPath();
-    ctx.arc(4, 0, 6, 0, TAU);
+    ctx.ellipse(-11, 0, 7, 5.5, 0, 0, TAU);
     ctx.fill();
-    // Engine flame when thrusting.
-    const speed = Math.hypot(ship.vx, ship.vy);
-    if (speed > 60) {
-      const flick = 8 + Math.random() * 6;
-      ctx.fillStyle = '#ff9d00';
-      ctx.beginPath();
-      ctx.moveTo(-12, -5);
-      ctx.lineTo(-12 - flick, 0);
-      ctx.lineTo(-12, 5);
-      ctx.closePath();
-      ctx.fill();
-    }
+    ctx.fillStyle = '#3a2c00';
+    ctx.beginPath();
+    ctx.arc(12, 0, 3.5, 0, TAU);
+    ctx.fill();
     ctx.restore();
 
-    // Golden shield ring.
+    // Golden guard-petal ring.
     if (state.shield) {
       ctx.strokeStyle = 'rgba(255,209,102,0.9)';
       ctx.lineWidth = 3;
@@ -135,7 +151,7 @@ function createRiftRenderer(cfg) {
       ctx.arc(ship.x, ship.y, cfg.shipRadius + 9 + Math.sin(now / 200) * 2, 0, TAU);
       ctx.stroke();
     }
-    // Magnet ring while active.
+    // Scent-lure ring while active.
     if (now < state.magnetUntil) {
       ctx.strokeStyle = 'rgba(255,157,226,0.55)';
       ctx.lineWidth = 2;
@@ -145,53 +161,61 @@ function createRiftRenderer(cfg) {
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    // Dash cooldown bar near the ship.
+    // Slow shimmer while time is dilated.
+    if (now < state.slowUntil) {
+      ctx.strokeStyle = 'rgba(158,207,255,0.6)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ship.x, ship.y, cfg.shipRadius + 16 + Math.sin(now / 160) * 2, 0, TAU);
+      ctx.stroke();
+    }
+    // Dash cooldown bar near the firefly.
     const readyIn = Math.max(0, ship.dashReadyAt - now);
     const frac = 1 - readyIn / cfg.dashCooldownMs;
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
     ctx.fillRect(ship.x - 22, ship.y + 26, 44, 6);
-    ctx.fillStyle = frac >= 1 ? '#7ef0ff' : '#3d7ea6';
+    ctx.fillStyle = frac >= 1 ? '#ffd166' : '#3d7a5a';
     ctx.fillRect(ship.x - 22, ship.y + 26, 44 * frac, 6);
-    ctx.fillStyle = '#cfe9ff';
+    ctx.fillStyle = '#f5e6b8';
     ctx.font = 'bold 9px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('DASH', ship.x, ship.y + 42);
   }
 
-  function drawShard(ctx, shard) {
-    const pulse = 1 + Math.sin(shard.pulse) * 0.18;
-    const r = shard.radius * pulse;
-    const glow = ctx.createRadialGradient(shard.x, shard.y, 1, shard.x, shard.y, r * 3);
-    const color = shard.edge ? '255,179,71' : '126,240,255';
+  function drawPollen(ctx, pollen) {
+    const pulse = 1 + Math.sin(pollen.pulse) * 0.18;
+    const r = pollen.radius * pulse;
+    const glow = ctx.createRadialGradient(pollen.x, pollen.y, 1, pollen.x, pollen.y, r * 3);
+    const color = pollen.edge ? '255,179,71' : '255,214,102';
     glow.addColorStop(0, 'rgba(' + color + ',0.55)');
     glow.addColorStop(1, 'rgba(' + color + ',0)');
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(shard.x, shard.y, r * 3, 0, TAU);
+    ctx.arc(pollen.x, pollen.y, r * 3, 0, TAU);
     ctx.fill();
-    // Diamond lumen shard.
+    // Golden pollen diamond.
     ctx.save();
-    ctx.translate(shard.x, shard.y);
+    ctx.translate(pollen.x, pollen.y);
     ctx.rotate(Math.PI / 4);
-    ctx.fillStyle = shard.edge ? '#ffb347' : '#a5f3ff';
-    ctx.strokeStyle = '#ffffff';
+    ctx.fillStyle = pollen.edge ? '#ffb347' : '#ffd166';
+    ctx.strokeStyle = '#fff8dc';
     ctx.lineWidth = 1.5;
     const s = r * 0.85;
     ctx.fillRect(-s / 2, -s / 2, s, s);
     ctx.strokeRect(-s / 2, -s / 2, s, s);
     ctx.restore();
-    if (shard.edge) {
+    if (pollen.edge) {
       ctx.fillStyle = '#fff3d6';
       ctx.font = 'bold 10px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('x3', shard.x, shard.y - r - 6);
+      ctx.fillText('x3', pollen.x, pollen.y - r - 6);
     }
   }
 
   function drawPowerup(ctx, p) {
     const pulse = 1 + Math.sin(p.pulse) * 0.15;
-    const colors = { shield: '#ffd166', magnet: '#ff9de2', overdrive: '#ffb347' };
-    const glyphs = { shield: 'S', magnet: 'M', overdrive: '2x' };
+    const colors = { guardpetal: '#ffd166', scentlure: '#ff9de2', sunburst: '#ffb347', nova: '#ffffff', slow: '#9ecfff' };
+    const glyphs = { guardpetal: 'P', scentlure: 'S', sunburst: '2x', nova: 'N', slow: 'T' };
     const color = colors[p.kind];
     const glow = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, 34);
     glow.addColorStop(0, color);
@@ -202,7 +226,7 @@ function createRiftRenderer(cfg) {
     ctx.arc(p.x, p.y, 34, 0, TAU);
     ctx.fill();
     ctx.globalAlpha = 1;
-    ctx.fillStyle = '#0b0620';
+    ctx.fillStyle = '#0a1f16';
     ctx.strokeStyle = color;
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -220,8 +244,8 @@ function createRiftRenderer(cfg) {
   function drawEnemy(ctx, e, now) {
     ctx.save();
     ctx.translate(e.x, e.y);
-    if (e.kind === 'grinder' || e.kind === 'smallgrinder') {
-      // Red angular rock, rotating.
+    if (e.kind === 'wasp' || e.kind === 'smallwasp') {
+      // Thorn-wasp: red angular wasp, rotating, with gold stripes.
       ctx.rotate(e.angle);
       ctx.fillStyle = '#e63946';
       ctx.strokeStyle = '#ff8a8a';
@@ -237,15 +261,23 @@ function createRiftRenderer(cfg) {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-e.radius * 0.5, -e.radius * 0.4);
+      ctx.lineTo(e.radius * 0.5, -e.radius * 0.4);
+      ctx.moveTo(-e.radius * 0.5, e.radius * 0.35);
+      ctx.lineTo(e.radius * 0.5, e.radius * 0.35);
+      ctx.stroke();
       ctx.fillStyle = '#7a1010';
       ctx.beginPath();
       ctx.arc(0, 0, e.radius * 0.32, 0, TAU);
       ctx.fill();
-    } else if (e.kind === 'mine') {
-      // Slow blinking void mine.
+    } else if (e.kind === 'sporemine') {
+      // Slow blinking spore-mine.
       const blink = 0.55 + 0.45 * Math.sin(e.pulse * 2.2);
       ctx.globalAlpha = blink;
-      ctx.fillStyle = '#ff2e63';
+      ctx.fillStyle = '#c026d3';
       ctx.strokeStyle = '#ffd166';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -265,12 +297,12 @@ function createRiftRenderer(cfg) {
       ctx.arc(0, 0, 4, 0, TAU);
       ctx.fill();
       ctx.globalAlpha = 1;
-    } else if (e.kind === 'spinner') {
-      // Spiked orb that pulses and drifts toward the player.
+    } else if (e.kind === 'hornet') {
+      // Hornet: orange spiked orb that pulses and drifts toward the player.
       const pulse = 1 + Math.sin(e.pulse * 3) * 0.14;
       ctx.rotate(e.angle);
-      ctx.fillStyle = '#c026d3';
-      ctx.strokeStyle = '#f0abfc';
+      ctx.fillStyle = '#f97316';
+      ctx.strokeStyle = '#fdba74';
       ctx.lineWidth = 2;
       ctx.beginPath();
       for (let i = 0; i < 10; i++) {
@@ -282,15 +314,15 @@ function createRiftRenderer(cfg) {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#fdf4ff';
+      ctx.fillStyle = '#431407';
       ctx.beginPath();
       ctx.arc(0, 0, e.radius * 0.3, 0, TAU);
       ctx.fill();
-    } else if (e.kind === 'splitter') {
-      // Large crystal that breaks into small grinders on a wall hit.
+    } else if (e.kind === 'crystal') {
+      // Hive-crystal: amber crystal that breaks into small wasps on a hedge hit.
       ctx.rotate(e.angle * 0.4);
-      ctx.fillStyle = '#8b5cf6';
-      ctx.strokeStyle = '#ddd6fe';
+      ctx.fillStyle = '#d97706';
+      ctx.strokeStyle = '#fde68a';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(0, -e.radius);
@@ -301,7 +333,7 @@ function createRiftRenderer(cfg) {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.fillStyle = 'rgba(255,248,220,0.85)';
       ctx.beginPath();
       ctx.moveTo(0, -e.radius * 0.7);
       ctx.lineTo(e.radius * 0.35, 0);
@@ -309,29 +341,146 @@ function createRiftRenderer(cfg) {
       ctx.lineTo(-e.radius * 0.35, 0);
       ctx.closePath();
       ctx.fill();
+    } else if (e.kind === 'leech') {
+      // Leech-moth: dark purple moth, slow flap, drifts toward the firefly.
+      const flap = Math.sin(e.pulse * 4) * 0.35;
+      ctx.fillStyle = 'rgba(76,29,149,0.9)';
+      ctx.beginPath();
+      ctx.ellipse(-e.radius * 0.55, -e.radius * 0.3, e.radius * 0.75, e.radius * 0.45, -0.5 - flap, 0, TAU);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(-e.radius * 0.55, e.radius * 0.3, e.radius * 0.75, e.radius * 0.45, 0.5 + flap, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#2e1065';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, e.radius * 0.7, e.radius * 0.32, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#c4b5fd';
+      ctx.beginPath();
+      ctx.arc(e.radius * 0.55, -e.radius * 0.12, 2.5, 0, TAU);
+      ctx.arc(e.radius * 0.55, e.radius * 0.12, 2.5, 0, TAU);
+      ctx.fill();
+    } else if (e.kind === 'weaver') {
+      // Spore-weaver: green-teal moth leaving a trail of spore-mines.
+      const flap = Math.sin(e.pulse * 3) * 0.3;
+      ctx.fillStyle = 'rgba(20,120,80,0.35)';
+      for (let i = 1; i <= 3; i++) {
+        ctx.beginPath();
+        ctx.arc(-e.radius * 0.5 - i * 12, Math.sin(e.pulse + i) * 4, 3.5, 0, TAU);
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(45,160,110,0.9)';
+      ctx.beginPath();
+      ctx.ellipse(-e.radius * 0.4, -e.radius * 0.35, e.radius * 0.8, e.radius * 0.45, -0.45 - flap, 0, TAU);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(-e.radius * 0.4, e.radius * 0.35, e.radius * 0.8, e.radius * 0.45, 0.45 + flap, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#064e3b';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, e.radius * 0.7, e.radius * 0.34, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#a7f3d0';
+      ctx.beginPath();
+      ctx.arc(e.radius * 0.55, 0, 3, 0, TAU);
+      ctx.fill();
     }
     ctx.restore();
   }
 
-  function drawHud(ctx, state, now) {
-    // Score, top centre, large — just below the top danger wall so it
-    // never sits on the red band.
+  function drawBoss(ctx, q, now) {
+    ctx.save();
+    ctx.translate(q.x, q.y);
+    // Telegraphed sweep: a pulsing warning ring while the sweep charges.
+    const sweepIn = q.sweepAt - now;
+    if (sweepIn < 900 && sweepIn > 0) {
+      ctx.strokeStyle = 'rgba(255,90,122,' + (0.35 + 0.45 * Math.abs(Math.sin(now / 90))) + ')';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, q.radius + 26 + Math.sin(now / 120) * 6, 0, TAU);
+      ctx.stroke();
+    }
+    // Big spiked orb with a crown of spikes.
+    ctx.rotate(q.angle);
+    const flash = now < q.hitUntil;
+    ctx.fillStyle = flash ? '#ff8fa3' : '#9f1239';
+    ctx.strokeStyle = '#fda4af';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU;
+      const r = q.radius * (i % 2 === 0 ? 1.18 : 0.85);
+      if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Crown spikes.
+    ctx.fillStyle = '#ffd166';
+    for (let i = 0; i < 5; i++) {
+      const a = -Math.PI / 2 + (i - 2) * 0.42;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a - 0.12) * q.radius * 0.95, Math.sin(a - 0.12) * q.radius * 0.95);
+      ctx.lineTo(Math.cos(a) * q.radius * 1.45, Math.sin(a) * q.radius * 1.45);
+      ctx.lineTo(Math.cos(a + 0.12) * q.radius * 0.95, Math.sin(a + 0.12) * q.radius * 0.95);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = '#4c0519';
+    ctx.beginPath();
+    ctx.arc(0, 0, q.radius * 0.42, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath();
+    ctx.arc(-q.radius * 0.16, -q.radius * 0.1, 5, 0, TAU);
+    ctx.arc(q.radius * 0.16, -q.radius * 0.1, 5, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+
+    // Health pips above the Queen.
+    const pipW = 22;
+    const totalW = q.maxHp * (pipW + 6) - 6;
+    for (let i = 0; i < q.maxHp; i++) {
+      const x = q.x - totalW / 2 + i * (pipW + 6);
+      const y = q.y - q.radius - 26;
+      ctx.fillStyle = i < q.hp ? '#ffd166' : 'rgba(255,209,102,0.25)';
+      ctx.strokeStyle = '#fff8dc';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x + pipW / 2, y, pipW / 2 - 2, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#ffe9a8';
+    ctx.font = 'bold 13px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffffff';
+    ctx.fillText('THE HIVE QUEEN', q.x, q.y - q.radius - 36);
+  }
+
+  function drawHud(ctx, state, now) {
+    // Score, top centre, large — just below the top hedge so it never sits
+    // on the green band.
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fff8dc';
     ctx.font = 'bold 34px sans-serif';
     ctx.fillText(String(state.score).padStart(6, '0'), cfg.width / 2, cfg.wallThickness + 36);
     // Combo multiplier beneath the score.
     ctx.font = 'bold 16px sans-serif';
-    ctx.fillStyle = state.combo > 1 ? '#7ef0ff' : '#9aa7c7';
-    ctx.fillText('COMBO x' + state.combo + (now < state.overdriveUntil ? '  ·  OVERDRIVE 2x' : ''), cfg.width / 2, cfg.wallThickness + 60);
+    ctx.fillStyle = state.combo > 1 ? '#ffd166' : '#a8c9a8';
+    ctx.fillText('COMBO x' + state.combo + (now < state.overdriveUntil ? '  ·  SUNBURST 2x' : ''), cfg.width / 2, cfg.wallThickness + 60);
     if (now < state.magnetUntil) {
       ctx.fillStyle = '#ff9de2';
       ctx.font = 'bold 13px sans-serif';
-      ctx.fillText('MAGNET ' + Math.ceil((state.magnetUntil - now) / 1000) + 's', cfg.width / 2, cfg.wallThickness + 80);
+      ctx.fillText('SCENT-LURE ' + Math.ceil((state.magnetUntil - now) / 1000) + 's', cfg.width / 2, cfg.wallThickness + 80);
+    }
+    if (now < state.slowUntil) {
+      ctx.fillStyle = '#9ecfff';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.fillText('SLOW ' + Math.ceil((state.slowUntil - now) / 1000) + 's', cfg.width / 2, cfg.wallThickness + (now < state.magnetUntil ? 98 : 80));
     }
 
-    // Hull hearts, top left. (Drawn inside the wall band would clash, so
-    // hearts sit just below the top wall.)
+    // Hearts, top left, just below the top hedge.
     ctx.textAlign = 'left';
     for (let i = 0; i < cfg.startLives; i++) {
       const x = 26 + i * 34;
@@ -348,22 +497,22 @@ function createRiftRenderer(cfg) {
       ctx.fill();
       ctx.stroke();
     }
-    ctx.fillStyle = '#cfe9ff';
+    ctx.fillStyle = '#f5e6b8';
     ctx.font = 'bold 12px sans-serif';
-    ctx.fillText('HULL', 26, cfg.wallThickness + 44);
+    ctx.fillText('HEARTS', 26, cfg.wallThickness + 44);
 
     // Wave number, top right.
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#fff8dc';
     ctx.font = 'bold 26px sans-serif';
-    ctx.fillText('WAVE ' + state.wave, cfg.width - 26, cfg.wallThickness + 30);
-    ctx.fillStyle = '#9aa7c7';
+    ctx.fillText('WAVE ' + state.wave + ' / ' + cfg.maxWave, cfg.width - 26, cfg.wallThickness + 30);
+    ctx.fillStyle = '#a8c9a8';
     ctx.font = 'bold 13px sans-serif';
-    ctx.fillText('SHARDS ' + state.shardsCollected, cfg.width - 26, cfg.wallThickness + 58);
+    ctx.fillText('POLLEN ' + state.pollenCollected, cfg.width - 26, cfg.wallThickness + 58);
 
-    // Controls hint, just above the bottom danger wall, faint.
+    // Controls hint, just above the bottom hedge, faint.
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(207,233,255,0.55)';
+    ctx.fillStyle = 'rgba(245,230,184,0.55)';
     ctx.font = '12px sans-serif';
     ctx.fillText('WASD / arrows or mouse to fly  ·  SPACE / click to dash  ·  M mute', cfg.width / 2, cfg.height - cfg.wallThickness - 10);
   }
@@ -392,47 +541,53 @@ function createRiftRenderer(cfg) {
   }
 
   function drawBanner(ctx, state) {
-    ctx.fillStyle = 'rgba(6,2,20,0.55)';
+    ctx.fillStyle = 'rgba(4,20,11,0.55)';
     ctx.fillRect(0, cfg.height / 2 - 90, cfg.width, 180);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffd166';
     ctx.font = 'bold 54px sans-serif';
     ctx.fillText(state.bannerText, cfg.width / 2, cfg.height / 2 - 8);
-    ctx.fillStyle = '#e9d5ff';
+    ctx.fillStyle = '#e9f5e9';
     ctx.font = 'bold 22px sans-serif';
     ctx.fillText(state.bannerSub, cfg.width / 2, cfg.height / 2 + 36);
   }
 
   function drawTitle(ctx, state) {
-    ctx.fillStyle = 'rgba(6,2,20,0.72)';
+    ctx.fillStyle = 'rgba(4,20,11,0.72)';
     ctx.fillRect(0, 0, cfg.width, cfg.height);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffd166';
-    ctx.font = 'bold 84px sans-serif';
-    ctx.fillText('RIFT HARVEST', cfg.width / 2, 210);
-    ctx.fillStyle = '#7ef0ff';
+    ctx.font = 'bold 80px sans-serif';
+    ctx.fillText('THE JADE APIARY', cfg.width / 2, 190);
+    ctx.fillStyle = '#ffe9a8';
     ctx.font = 'bold 24px sans-serif';
-    ctx.fillText('A salvage-skiff arcade run through the dark rift', cfg.width / 2, 258);
-    ctx.fillStyle = '#e9d5ff';
+    ctx.fillText("A firefly shepherd's run through the thorn hedges", cfg.width / 2, 240);
+    ctx.fillStyle = '#e9f5e9';
     ctx.font = '18px sans-serif';
-    ctx.fillText('Collect lumen shards. Edge shards pay 3x — the walls bite.', cfg.width / 2, 320);
-    ctx.fillText('Dodge grinders, mines, spinners and splitters. Chain pickups for a x5 combo.', cfg.width / 2, 348);
+    ctx.fillText('Collect golden pollen. Hedge pollen pays 3x — the thorns bite.', cfg.width / 2, 306);
+    ctx.fillStyle = '#ffd166';
+    ctx.font = 'bold 19px sans-serif';
+    ctx.fillText('Middle pollen is plentiful — but every bite can wake a wasp. Hedge pollen pays 3x.', cfg.width / 2, 336);
+    ctx.fillStyle = '#e9f5e9';
+    ctx.font = '18px sans-serif';
+    ctx.fillText('Dodge thorn-wasps, spore-mines, hornets, hive-crystals, leech-moths and spore-weavers.', cfg.width / 2, 372);
+    ctx.fillText('Chain pickups for a x5 combo. Dash through the Hive Queen to hurt her — 5 hits.', cfg.width / 2, 400);
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 22px sans-serif';
-    ctx.fillText('WASD / arrows or mouse to fly  ·  SPACE or click to dash', cfg.width / 2, 420);
+    ctx.fillText('WASD / arrows or mouse to fly  ·  SPACE or click to dash', cfg.width / 2, 462);
     ctx.fillStyle = '#ffd166';
     ctx.font = 'bold 28px sans-serif';
     const pulse = 0.7 + 0.3 * Math.sin(performance.now() / 300);
     ctx.globalAlpha = pulse;
-    ctx.fillText('PRESS ENTER OR CLICK TO LAUNCH', cfg.width / 2, 500);
+    ctx.fillText('PRESS ENTER OR CLICK TO LAUNCH', cfg.width / 2, 530);
     ctx.globalAlpha = 1;
-    ctx.fillStyle = 'rgba(207,233,255,0.6)';
+    ctx.fillStyle = 'rgba(245,230,184,0.65)';
     ctx.font = '14px sans-serif';
-    ctx.fillText('3 hull hearts  ·  shield, magnet and overdrive power-ups  ·  M mutes', cfg.width / 2, 556);
+    ctx.fillText('12 waves  ·  the Hive Queen waits at waves 5, 10 and 12  ·  3 hearts  ·  5 power-ups  ·  M mutes', cfg.width / 2, 580);
   }
 
   function drawGameOver(ctx, state) {
-    ctx.fillStyle = 'rgba(10,2,16,0.82)';
+    ctx.fillStyle = 'rgba(10,20,11,0.82)';
     ctx.fillRect(0, 0, cfg.width, cfg.height);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ff6b6b';
@@ -444,10 +599,10 @@ function createRiftRenderer(cfg) {
     ctx.fillStyle = '#ffd166';
     ctx.font = 'bold 72px sans-serif';
     ctx.fillText(String(state.score).padStart(6, '0'), cfg.width / 2, 348);
-    ctx.fillStyle = '#e9d5ff';
+    ctx.fillStyle = '#e9f5e9';
     ctx.font = 'bold 22px sans-serif';
     ctx.fillText(
-      'Wave reached ' + state.wave + '   ·   Shards ' + state.shardsCollected +
+      'Wave reached ' + state.wave + '   ·   Pollen ' + state.pollenCollected +
       '   ·   Best combo x' + state.bestCombo,
       cfg.width / 2, 412,
     );
@@ -464,6 +619,37 @@ function createRiftRenderer(cfg) {
     ctx.globalAlpha = 1;
   }
 
+  function drawVictory(ctx, state) {
+    ctx.fillStyle = 'rgba(4,20,11,0.85)';
+    ctx.fillRect(0, 0, cfg.width, cfg.height);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffd166';
+    ctx.font = 'bold 64px sans-serif';
+    ctx.fillText('THE APIARY IS SAFE', cfg.width / 2, 170);
+    ctx.fillStyle = '#ffe9a8';
+    ctx.font = 'bold 30px sans-serif';
+    ctx.fillText('VICTORY — the Hive Queen is felled!', cfg.width / 2, 220);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText('FINAL SCORE', cfg.width / 2, 290);
+    ctx.fillStyle = '#ffd166';
+    ctx.font = 'bold 72px sans-serif';
+    ctx.fillText(String(state.score).padStart(6, '0'), cfg.width / 2, 370);
+    ctx.fillStyle = '#e9f5e9';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText(
+      'All 12 waves cleared   ·   Pollen ' + state.pollenCollected +
+      '   ·   Best combo x' + state.bestCombo,
+      cfg.width / 2, 434,
+    );
+    const pulse = 0.7 + 0.3 * Math.sin(performance.now() / 300);
+    ctx.globalAlpha = pulse;
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText('PRESS R TO PLAY AGAIN', cfg.width / 2, 520);
+    ctx.globalAlpha = 1;
+  }
+
   function render(ctx, state, mode, now) {
     ctx.save();
     // Screen shake while the shake window runs.
@@ -472,13 +658,14 @@ function createRiftRenderer(cfg) {
       ctx.translate((Math.random() - 0.5) * k * 2, (Math.random() - 0.5) * k * 2);
     }
     drawBackground(ctx, state, now);
-    for (const s of state.shards) drawShard(ctx, s);
+    for (const s of state.pollen) drawPollen(ctx, s);
     for (const p of state.powerups) drawPowerup(ctx, p);
     for (const e of state.enemies) drawEnemy(ctx, e, now);
+    if (state.boss) drawBoss(ctx, state.boss, now);
     drawParticles(ctx, state);
     if (mode !== 'title') drawShip(ctx, state, now);
     drawFloats(ctx, state, now);
-    // Red flash on damage.
+    // Red flash on damage (gold flash for a nova).
     if (now < state.flashUntil) {
       ctx.fillStyle = 'rgba(' + state.flashColor + ',' + (0.22 * (state.flashUntil - now) / 320) + ')';
       ctx.fillRect(-20, -20, cfg.width + 40, cfg.height + 40);
@@ -491,6 +678,7 @@ function createRiftRenderer(cfg) {
       drawHud(ctx, state, now);
       if (mode === 'banner') drawBanner(ctx, state);
       if (mode === 'gameover') drawGameOver(ctx, state);
+      if (mode === 'victory') drawVictory(ctx, state);
     }
   }
 

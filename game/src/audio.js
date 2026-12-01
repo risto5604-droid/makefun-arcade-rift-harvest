@@ -1,6 +1,6 @@
-// Rift Harvest — WebAudio-synthesised sounds only. No audio files: every
+// The Jade Apiary — WebAudio-synthesised sounds only. No audio files: every
 // bleep is built from oscillators at play time.
-function createRiftAudio() {
+function createJadeAudio() {
   let context = null;
   let muted = false;
 

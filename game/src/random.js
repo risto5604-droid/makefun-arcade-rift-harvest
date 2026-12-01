@@ -1,4 +1,4 @@
-// Rift Harvest — a small seeded random-number generator (mulberry32) so a
+// The Jade Apiary — a small seeded random-number generator (mulberry32) so a
 // scene can be replayed exactly from one seed, e.g. for screenshots.
 function makeSeededRandom(seed) {
   let state = seed >>> 0;

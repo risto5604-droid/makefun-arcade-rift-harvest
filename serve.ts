@@ -1,4 +1,4 @@
-// Rift Harvest — tiny static file server for local playtesting (Node stdlib
+// The Jade Apiary — tiny static file server for local playtesting (Node stdlib
 // only). Serves game/ at http://localhost:8080 — no network, no build step.
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, statSync } from 'node:fs';
@@ -29,5 +29,5 @@ const server = createServer((req, res) => {
 });
 
 server.listen(8080, () => {
-  console.log('Rift Harvest at http://localhost:8080 — press Ctrl+C to stop');
+  console.log('The Jade Apiary at http://localhost:8080 — press Ctrl+C to stop');
 });
